@@ -88,7 +88,7 @@ impl Store {
             .execute(
                 "INSERT INTO favorites (id, saved_at, video_json) VALUES (?1, ?2, ?3)
                  ON CONFLICT(id) DO UPDATE SET saved_at = excluded.saved_at, video_json = excluded.video_json",
-                params![video.id, now_seconds(), json],
+                params![video.id, now_timestamp(), json],
             )
             .map_err(|error| format!("db error: {error}"))?;
         Ok(())
@@ -117,7 +117,7 @@ impl Store {
     pub fn favorite_ids(&self) -> Vec<String> {
         let Ok(mut statement) = self
             .conn
-            .prepare("SELECT id FROM favorites ORDER BY saved_at DESC")
+            .prepare("SELECT id FROM favorites ORDER BY saved_at DESC, rowid DESC")
         else {
             return Vec::new();
         };
@@ -128,7 +128,10 @@ impl Store {
     }
 
     pub fn favorites(&self) -> Vec<Video> {
-        query_videos(&self.conn, "SELECT video_json FROM favorites ORDER BY saved_at DESC")
+        query_videos(
+            &self.conn,
+            "SELECT video_json FROM favorites ORDER BY saved_at DESC, rowid DESC",
+        )
     }
 
     // ---------- Watch history ----------
@@ -139,13 +142,13 @@ impl Store {
             .execute(
                 "INSERT INTO history (id, watched_at, video_json) VALUES (?1, ?2, ?3)
                  ON CONFLICT(id) DO UPDATE SET watched_at = excluded.watched_at, video_json = excluded.video_json",
-                params![video.id, now_seconds(), json],
+                params![video.id, now_timestamp(), json],
             )
             .map_err(|error| format!("db error: {error}"))?;
         self.conn
             .execute(
                 "DELETE FROM history WHERE id NOT IN
-                 (SELECT id FROM history ORDER BY watched_at DESC LIMIT ?1)",
+                 (SELECT id FROM history ORDER BY watched_at DESC, rowid DESC LIMIT ?1)",
                 params![MAX_HISTORY_ROWS],
             )
             .map_err(|error| format!("db error: {error}"))?;
@@ -153,7 +156,10 @@ impl Store {
     }
 
     pub fn history(&self) -> Vec<Video> {
-        query_videos(&self.conn, "SELECT video_json FROM history ORDER BY watched_at DESC")
+        query_videos(
+            &self.conn,
+            "SELECT video_json FROM history ORDER BY watched_at DESC, rowid DESC",
+        )
     }
 
     pub fn clear_history(&self) -> Result<(), String> {
@@ -174,13 +180,13 @@ impl Store {
             .execute(
                 "INSERT INTO searches (query, searched_at) VALUES (?1, ?2)
                  ON CONFLICT(query) DO UPDATE SET searched_at = excluded.searched_at",
-                params![trimmed, now_seconds()],
+                params![trimmed, now_timestamp()],
             )
             .map_err(|error| format!("db error: {error}"))?;
         self.conn
             .execute(
                 "DELETE FROM searches WHERE query NOT IN
-                 (SELECT query FROM searches ORDER BY searched_at DESC LIMIT ?1)",
+                 (SELECT query FROM searches ORDER BY searched_at DESC, rowid DESC LIMIT ?1)",
                 params![MAX_RECENT_SEARCHES],
             )
             .map_err(|error| format!("db error: {error}"))?;
@@ -190,7 +196,7 @@ impl Store {
     pub fn recent_searches(&self) -> Vec<String> {
         let Ok(mut statement) = self
             .conn
-            .prepare("SELECT query FROM searches ORDER BY searched_at DESC LIMIT ?1")
+            .prepare("SELECT query FROM searches ORDER BY searched_at DESC, rowid DESC LIMIT ?1")
         else {
             return Vec::new();
         };
@@ -235,10 +241,11 @@ impl Store {
     }
 }
 
-fn now_seconds() -> i64 {
+fn now_timestamp() -> i64 {
+    // Nanoseconds keep ordering deterministic for rows written in one second.
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_secs() as i64)
+        .map(|duration| duration.as_nanos() as i64)
         .unwrap_or(0)
 }
 

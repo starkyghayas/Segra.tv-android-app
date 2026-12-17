@@ -7,7 +7,8 @@
 
 slint::include_modules!();
 
-use std::collections::{HashMap, HashSet};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -385,7 +386,6 @@ struct AppState {
     store: Mutex<Option<core::Store>>,
     seen: Mutex<HashMap<String, core::Video>>,
     creator_videos: Mutex<Vec<core::Video>>,
-    image_cache: Mutex<HashMap<String, slint::Image>>,
     image_pool: ImagePool,
     feed_limit: AtomicUsize,
     feed_sort: Mutex<core::VideoSort>,
@@ -408,7 +408,6 @@ impl AppState {
             store: Mutex::new(None),
             seen: Mutex::new(HashMap::new()),
             creator_videos: Mutex::new(Vec::new()),
-            image_cache: Mutex::new(HashMap::new()),
             image_pool: ImagePool::new(3),
             feed_limit: AtomicUsize::new(FEED_PAGE),
             feed_sort: Mutex::new(core::VideoSort::Latest),
@@ -446,39 +445,108 @@ fn save_setting(state: &AppState, key: &str, value: &str) {
     );
 }
 
-fn image_present(state: &AppState, url: &str) -> bool {
+// Slint images and models must only be touched on the UI thread. They live in
+// thread-local storage, not in the shared (Send + Sync) application state.
+thread_local! {
+    static IMAGE_CACHE: RefCell<HashMap<String, slint::Image>> = RefCell::new(HashMap::new());
+    static FEED_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static SEARCH_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static CREATOR_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static FAVORITES_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static HISTORY_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+}
+
+#[derive(Clone, Copy)]
+enum ListKind {
+    Feed,
+    Search,
+    Creator,
+    Favorites,
+    History,
+}
+
+fn image_present(url: &str) -> bool {
     if url.is_empty() {
         return false;
     }
-    state
-        .image_cache
-        .lock()
-        .map(|cache| cache.contains_key(url))
-        .unwrap_or(false)
+    IMAGE_CACHE.with(|cache| cache.borrow().contains_key(url))
 }
 
-fn cached_image(state: &AppState, url: &str) -> slint::Image {
+fn cached_image(url: &str) -> slint::Image {
     if url.is_empty() {
         return slint::Image::default();
     }
-    state
-        .image_cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .get(url)
-        .cloned()
-        .unwrap_or_default()
+    IMAGE_CACHE.with(|cache| cache.borrow().get(url).cloned().unwrap_or_default())
 }
 
-fn cache_image(state: &AppState, url: &str, image: slint::Image) {
-    let mut cache = state
-        .image_cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if cache.len() >= IMAGE_CACHE_LIMIT {
-        cache.clear();
+fn cache_image(url: &str, image: slint::Image) {
+    IMAGE_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= IMAGE_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(url.to_string(), image);
+    });
+}
+
+fn clear_image_cache() {
+    IMAGE_CACHE.with(|cache| cache.borrow_mut().clear());
+}
+
+fn store_list_model(kind: ListKind, model: &Arc<slint::VecModel<VideoCard>>) {
+    let stored = Some(model.clone());
+    match kind {
+        ListKind::Feed => FEED_MODEL.with(|slot| *slot.borrow_mut() = stored),
+        ListKind::Search => SEARCH_MODEL.with(|slot| *slot.borrow_mut() = stored),
+        ListKind::Creator => CREATOR_MODEL.with(|slot| *slot.borrow_mut() = stored),
+        ListKind::Favorites => FAVORITES_MODEL.with(|slot| *slot.borrow_mut() = stored),
+        ListKind::History => HISTORY_MODEL.with(|slot| *slot.borrow_mut() = stored),
     }
-    cache.insert(url.to_string(), image);
+}
+
+fn apply_card_image(
+    slot: &RefCell<Option<Arc<slint::VecModel<VideoCard>>>>,
+    index: usize,
+    id: &str,
+    image: slint::Image,
+    thumb: bool,
+) {
+    let model = slot.borrow().clone();
+    let Some(model) = model else {
+        return;
+    };
+    let Some(mut row) = model.row_data(index) else {
+        return;
+    };
+    if row.id.as_str() != id {
+        return;
+    }
+    if thumb {
+        row.thumb = image;
+        row.has_thumb = true;
+    } else {
+        row.avatar = image;
+        row.has_avatar = true;
+    }
+    model.set_row_data(index, row);
+}
+
+fn update_card_image(kind: ListKind, index: usize, id: &str, image: slint::Image, thumb: bool) {
+    match kind {
+        ListKind::Feed => FEED_MODEL.with(|slot| apply_card_image(slot, index, id, image, thumb)),
+        ListKind::Search => {
+            SEARCH_MODEL.with(|slot| apply_card_image(slot, index, id, image, thumb))
+        }
+        ListKind::Creator => {
+            CREATOR_MODEL.with(|slot| apply_card_image(slot, index, id, image, thumb))
+        }
+        ListKind::Favorites => {
+            FAVORITES_MODEL.with(|slot| apply_card_image(slot, index, id, image, thumb))
+        }
+        ListKind::History => {
+            HISTORY_MODEL.with(|slot| apply_card_image(slot, index, id, image, thumb))
+        }
+    }
 }
 
 // ---------- Card models ----------
@@ -520,24 +588,22 @@ fn build_card(
 
 fn schedule_image(
     ui: &AppWindow,
-    state: &Arc<AppState>,
-    model: &Arc<slint::VecModel<VideoCard>>,
+    image_pool: &ImagePool,
     index: usize,
     id: String,
     url: String,
     thumb: bool,
+    kind: ListKind,
     generation: Arc<AtomicU64>,
     expected: u64,
 ) {
-    if url.is_empty() || image_present(state, &url) {
+    if url.is_empty() || image_present(&url) {
         return;
     }
     let weak = ui.as_weak();
-    let model = model.clone();
-    let state_thread = state.clone();
     let fetch_url = url.clone();
     let (max_width, max_height) = if thumb { (420, 320) } else { (120, 120) };
-    state.image_pool.spawn(Box::new(move || {
+    image_pool.spawn(Box::new(move || {
         let Ok(bytes) = core::http_get_bytes(&fetch_url) else {
             return;
         };
@@ -548,28 +614,14 @@ fn schedule_image(
             if generation.load(Ordering::Relaxed) != expected {
                 return;
             }
-            let Some(ui) = weak.upgrade() else {
+            let Some(_ui) = weak.upgrade() else {
                 return;
             };
             let image = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
                 &pixels, width, height,
             ));
-            cache_image(&state_thread, &url, image.clone());
-            let Some(mut row) = model.row_data(index) else {
-                return;
-            };
-            if row.id.as_str() != id {
-                return;
-            }
-            if thumb {
-                row.thumb = image;
-                row.has_thumb = true;
-            } else {
-                row.avatar = image;
-                row.has_avatar = true;
-            }
-            model.set_row_data(index, row);
-            let _ = ui;
+            cache_image(&url, image.clone());
+            update_card_image(kind, index, &id, image, thumb);
         });
     }));
 }
@@ -578,6 +630,7 @@ fn build_model(
     ui: &AppWindow,
     state: &Arc<AppState>,
     videos: &[core::Video],
+    kind: ListKind,
     generation: &Arc<AtomicU64>,
     expected: u64,
 ) -> Arc<slint::VecModel<VideoCard>> {
@@ -602,17 +655,17 @@ fn build_model(
         let thumb_url = video.thumbnail_url();
         let avatar_url = video.avatar_url();
         let thumb = if want_thumbnails {
-            cached_image(state, &thumb_url)
+            cached_image(&thumb_url)
         } else {
             slint::Image::default()
         };
         let avatar = if want_avatars {
-            cached_image(state, &avatar_url)
+            cached_image(&avatar_url)
         } else {
             slint::Image::default()
         };
-        let has_thumb = want_thumbnails && image_present(state, &thumb_url);
-        let has_avatar = want_avatars && image_present(state, &avatar_url);
+        let has_thumb = want_thumbnails && image_present(&thumb_url);
+        let has_avatar = want_avatars && image_present(&avatar_url);
         cards.push(build_card(
             video,
             &catalog,
@@ -624,16 +677,17 @@ fn build_model(
         ));
     }
     let model = Arc::new(slint::VecModel::from(cards));
+    store_list_model(kind, &model);
     for (index, video) in videos.iter().enumerate() {
         if want_thumbnails {
             schedule_image(
                 ui,
-                state,
-                &model,
+                &state.image_pool,
                 index,
                 video.id.clone(),
                 video.thumbnail_url(),
                 true,
+                kind,
                 generation.clone(),
                 expected,
             );
@@ -641,12 +695,12 @@ fn build_model(
         if want_avatars {
             schedule_image(
                 ui,
-                state,
-                &model,
+                &state.image_pool,
                 index,
                 video.id.clone(),
                 video.avatar_url(),
                 false,
+                kind,
                 generation.clone(),
                 expected,
             );
@@ -719,7 +773,7 @@ fn rebuild_feed(ui: &AppWindow, state: &Arc<AppState>) {
     let limit = state.feed_limit.load(Ordering::Relaxed);
     let shown: Vec<core::Video> = filtered.iter().take(limit).cloned().collect();
     let expected = state.feed_gen.fetch_add(1, Ordering::Relaxed) + 1;
-    let model = build_model(ui, state, &shown, &state.feed_gen, expected);
+    let model = build_model(ui, state, &shown, ListKind::Feed, &state.feed_gen, expected);
     ui.set_feed(slint::ModelRc::new(model));
     ui.set_feed_total(filtered.len() as i32);
     ui.set_feed_loading(false);
@@ -797,7 +851,7 @@ fn run_search(ui: &AppWindow, state: &Arc<AppState>) {
             let shown: Vec<core::Video> = filtered.into_iter().take(SEARCH_PAGE).collect();
             let shown_count = shown.len();
             let expected = state.search_gen.fetch_add(1, Ordering::Relaxed) + 1;
-            let model = build_model(ui, state, &shown, &state.search_gen, expected);
+            let model = build_model(ui, state, &shown, ListKind::Search, &state.search_gen, expected);
             ui.set_search_results(slint::ModelRc::new(model));
             ui.set_search_total(total as i32);
             let label = if query.trim().is_empty() {
@@ -823,15 +877,17 @@ fn reload_library(ui: &AppWindow, state: &Arc<AppState>) {
         (Vec::new(), Vec::new()),
     );
     let expected = state.library_gen.fetch_add(1, Ordering::Relaxed) + 1;
-    let favorites_model = build_model(ui, state, &favorites, &state.library_gen, expected);
-    let history_model = build_model(ui, state, &history, &state.library_gen, expected);
+    let favorites_model =
+        build_model(ui, state, &favorites, ListKind::Favorites, &state.library_gen, expected);
+    let history_model =
+        build_model(ui, state, &history, ListKind::History, &state.library_gen, expected);
     ui.set_favorites(slint::ModelRc::new(favorites_model));
     ui.set_history(slint::ModelRc::new(history_model));
 }
 
 fn render_creator(ui: &AppWindow, state: &Arc<AppState>, videos: &[core::Video]) {
     let expected = state.creator_gen.load(Ordering::Relaxed);
-    let model = build_model(ui, state, videos, &state.creator_gen, expected);
+    let model = build_model(ui, state, videos, ListKind::Creator, &state.creator_gen, expected);
     ui.set_creator_videos(slint::ModelRc::new(model));
     let label = if videos.is_empty() {
         "No public clips".to_string()
@@ -1050,14 +1106,13 @@ fn open_creator(
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = Vec::new();
 
     // Creator avatar
-    let avatar = cached_image(state, avatar_url);
-    let has_avatar = !avatar_url.is_empty() && image_present(state, avatar_url);
+    let avatar = cached_image(avatar_url);
+    let has_avatar = !avatar_url.is_empty() && image_present(avatar_url);
     ui.set_creator_avatar(avatar);
     ui.set_creator_has_avatar(has_avatar);
     if !avatar_url.is_empty() && !has_avatar {
         let weak = ui.as_weak();
         let generation = state.creator_gen.clone();
-        let state_thread = state.clone();
         let url = avatar_url.to_string();
         let fetch_url = url.clone();
         state.image_pool.spawn(Box::new(move || {
@@ -1077,7 +1132,7 @@ fn open_creator(
                 let image = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
                     &pixels, width, height,
                 ));
-                cache_image(&state_thread, &url, image.clone());
+                cache_image(&url, image.clone());
                 ui.set_creator_avatar(image);
                 ui.set_creator_has_avatar(true);
             });
@@ -1441,11 +1496,7 @@ fn run_ui() -> Result<(), slint::PlatformError> {
         let weak = ui.as_weak();
         let state = state.clone();
         ui.on_clear_image_cache(move || {
-            state
-                .image_cache
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .clear();
+            clear_image_cache();
             if let Some(ui) = weak.upgrade() {
                 refresh_data_views(&ui, &state);
             }
