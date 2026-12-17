@@ -40,7 +40,11 @@ fn android_open_url(url: &str) -> Result<(), String> {
     let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }
         .map_err(|error| error.to_string())?;
 
-    vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+    let mut env = vm
+        .attach_current_thread()
+        .map_err(|error| error.to_string())?;
+
+    let result: jni::errors::Result<()> = (|| {
         let action = env.new_string("android.intent.action.VIEW")?;
         let url_string = env.new_string(url)?;
         let uri = env
@@ -74,8 +78,8 @@ fn android_open_url(url: &str) -> Result<(), String> {
             &[JValue::Object(&intent)],
         )?;
         Ok(())
-    })
-    .map_err(|error| error.to_string())
+    })();
+    result.map_err(|error| error.to_string())
 }
 
 // ---------- UI state helpers ----------
