@@ -1,0 +1,11 @@
+[package]
+name = "segra-core"
+version = "1.0.0"
+edition = "2021"
+description = "Platform-independent logic for the Segra TV Android app"
+license = "GPL-2.0-only"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2.12", default-features = false, features = ["tls"] }

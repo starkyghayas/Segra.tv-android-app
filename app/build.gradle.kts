@@ -1,18 +1,23 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
+
+val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
 android {
     namespace = "com.starkyghayas.segratv"
-    compileSdk = 34
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.starkyghayas.segratv"
-        minSdk = 24
-        targetSdk = 34
+        minSdk = 26
+        targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
+        ndk {
+            abiFilters += appAbis
+        }
     }
 
     buildTypes {
@@ -24,23 +29,43 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-    buildFeatures {
-        viewBinding = true
+}
+
+// Build the native Rust library (Slint UI) for each Android ABI and copy the
+// .so files into jniLibs so Gradle can package them into the APK.
+val cargoBuild by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Builds the Rust native library (libsegra_app.so) for Android"
+    workingDir = rootProject.file("rust")
+    commandLine(
+        buildList {
+            add("cargo")
+            add("ndk")
+            appAbis.forEach { add("--target=$it") }
+            add("--platform")
+            add("26")
+            add("-o")
+            add("../app/src/main/jniLibs")
+            add("build")
+            add("--release")
+            add("--lib")
+            add("-p")
+            add("segra-app")
+        }
+    )
+    doFirst {
+        val jniLibs = rootProject.file("app/src/main/jniLibs")
+        if (jniLibs.exists()) {
+            jniLibs.deleteRecursively()
+        }
     }
 }
 
-dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation("androidx.webkit:webkit:1.11.0")
+tasks.named("preBuild") {
+    dependsOn(cargoBuild)
 }
