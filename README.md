@@ -28,13 +28,13 @@ Skia. This app does not use a WebView, and it has no Java or Kotlin code.
 
 The build runs in the cloud with GitHub Actions. Push to `main` and the
 workflow `Build Android` runs the Rust core tests, cross-compiles the native
-library for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and uploads the debug APK
-as the artifact `segra-tv-debug-apk`.
+library for all Android ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`),
+and uploads the debug APK as the artifact `segra-tv-debug-apk`.
 
 Local build requirements:
 
 - Rust with the Android targets (`rustup target add aarch64-linux-android
-  armv7-linux-androideabi x86_64-linux-android`)
+  armv7-linux-androideabi x86_64-linux-android i686-linux-android`)
 - `cargo-ndk` (`cargo install cargo-ndk --locked`)
 - Android SDK (platform 36, build-tools 36.0.0) and NDK
 - JDK 17

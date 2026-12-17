@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
 }
 
-val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val appAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
 android {
     namespace = "com.starkyghayas.segratv"
