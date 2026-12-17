@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Sagra.tv logo monochrome variant">
+  <path d="M 340 150 C 310 112 236 104 186 130 C 134 158 124 212 166 244 C 206 272 284 278 324 304 C 368 334 358 394 300 410 C 250 422 190 408 158 378"
+        fill="none" stroke="#FFFFFF" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="384" cy="356" r="64" fill="#08090D" stroke="#FFFFFF" stroke-width="10"/>
+  <path d="M 366 324 L 366 388 L 418 356 Z" fill="#FFFFFF"/>
+</svg>

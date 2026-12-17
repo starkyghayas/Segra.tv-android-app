@@ -5,16 +5,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
-        android:allowBackup="true"
-        android:hasCode="false"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SegraTV"
+        android:theme="@style/Theme.SagraTV"
         android:usesCleartextTraffic="false">
 
-        <!-- Native Rust activity: Android loads android_main from libsegra_app.so -->
+        <!-- Native Rust activity: Android loads android_main from libsagra_app.so -->
         <activity
             android:name="android.app.NativeActivity"
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboard|navigation"
@@ -23,11 +22,19 @@
             android:windowSoftInputMode="adjustResize">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="segra_app" />
+                android:value="sagra_app" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Full-screen Media3 ExoPlayer video player -->
+        <activity
+            android:name="tv.sagra.android.PlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:theme="@style/Theme.SagraTV.Player" />
     </application>
 </manifest>

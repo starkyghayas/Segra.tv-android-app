@@ -1,5 +1,5 @@
 [package]
-name = "segra-app"
+name = "sagra-app"
 version = "1.0.0"
 edition = "2021"
 description = "Native Android app for segra.tv, built with Rust and Slint"
@@ -7,12 +7,13 @@ license = "GPL-2.0-only"
 build = "build.rs"
 
 [lib]
-name = "segra_app"
+name = "sagra_app"
 crate-type = ["cdylib"]
 
 [dependencies]
 segra-core = { path = "../core" }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

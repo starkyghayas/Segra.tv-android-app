@@ -1,41 +1,94 @@
-// Native UI for the Segra TV Android app.
+// Native UI for Sagra.tv — a native Android client for segra.tv.
+// All elements are drawn natively by Slint. No WebView is used.
 
 import { ScrollView } from "std-widgets.slint";
-// Colors follow the Segra brand: dark navy surfaces with a gold accent.
 
 export global Palette {
-    out property <color> bg: #0f141c;
-    out property <color> surface: #171e29;
-    out property <color> surface-2: #202b3a;
-    out property <color> border: #2b3746;
-    out property <color> text: #f3f6fa;
-    out property <color> muted: #94a6ba;
-    out property <color> accent: #ffcb00;
-    out property <color> accent-ink: #1a1f29;
-    out property <color> error: #ff9a8a;
+    // Core palette from the Sagra.tv design system.
+    out property <color> bg: #08090d;
+    out property <color> surface: #11131a;
+    out property <color> card: #181b24;
+    out property <color> card-2: #1f2330;
+    out property <color> border: #262b3a;
+    out property <color> text: #ffffff;
+    out property <color> muted: #a0a6b5;
+    out property <color> accent: #7c5cff;
+    out property <color> accent-soft: #2a2459;
+    out property <color> accent-2: #00d4ff;
+    out property <color> error: #ff4d67;
+    out property <color> success: #32d98b;
 }
 
-component ActionButton inherits Rectangle {
+export struct VideoCard {
+    id: string,
+    title: string,
+    creator: string,
+    creator-id: string,
+    creator-avatar-url: string,
+    game: string,
+    duration: string,
+    likes: string,
+    comments: string,
+    date: string,
+    web-url: string,
+    stream-url: string,
+    favorite: bool,
+    has-thumb: bool,
+    has-avatar: bool,
+    thumb: image,
+    avatar: image,
+}
+
+component PrimaryButton inherits Rectangle {
     in property <string> label;
     in property <bool> secondary: false;
     callback clicked();
 
-    height: 52px;
+    height: 48px;
     horizontal-stretch: 1;
     vertical-stretch: 0;
     border-radius: 14px;
-    background: root.secondary ? Palette.surface : Palette.accent;
-    border-width: 1px;
-    border-color: root.secondary ? Palette.border : Palette.accent;
+    background: root.secondary ? Palette.card : @linear-gradient(135deg, #7c5cff 0%, #00d4ff 100%);
 
     Text {
-        x: 12px;
+        x: 14px;
         y: 0;
-        width: parent.width - 24px;
+        width: parent.width - 28px;
         height: parent.height;
         text: root.label;
-        color: root.secondary ? Palette.text : Palette.accent-ink;
-        font-size: 16px;
+        color: root.secondary ? Palette.text : #08090d;
+        font-size: 15px;
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    opacity: ta.pressed ? 0.75 : 1.0;
+}
+
+component MiniButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 28px;
+    width: 72px;
+    border-radius: 14px;
+    background: root.active ? Palette.accent-soft : Palette.card-2;
+    border-width: 1px;
+    border-color: root.active ? Palette.accent : Palette.border;
+
+    Text {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        color: root.active ? Palette.accent-2 : Palette.muted;
+        font-size: 11px;
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -47,7 +100,133 @@ component ActionButton inherits Rectangle {
     opacity: ta.pressed ? 0.7 : 1.0;
 }
 
-component TabButton inherits Rectangle {
+component FilterChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 36px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: 18px;
+    background: root.active ? Palette.accent-soft : Palette.card;
+    border-width: 1px;
+    border-color: root.active ? Palette.accent : Palette.border;
+
+    Text {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.label;
+        color: root.active ? Palette.accent-2 : Palette.text;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component ToggleRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked: false;
+    callback toggled(bool);
+
+    height: 46px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: 12px;
+    background: Palette.card;
+
+    Text {
+        x: 14px;
+        y: 0;
+        width: parent.width - 80px;
+        height: parent.height;
+        text: root.label;
+        color: Palette.text;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        x: parent.width - 60px;
+        y: (parent.height - 28px) / 2;
+        width: 48px;
+        height: 28px;
+        border-radius: 14px;
+        background: root.checked ? Palette.accent : Palette.card-2;
+        border-width: 1px;
+        border-color: root.checked ? Palette.accent : Palette.border;
+
+        Rectangle {
+            x: root.checked ? parent.width - 24px : 2px;
+            y: 2px;
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            background: root.checked ? #ffffff : Palette.muted;
+        }
+    }
+
+    TouchArea {
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    callback refresh();
+
+    height: 56px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    background: Palette.bg;
+
+    Text {
+        x: 16px;
+        y: 10px;
+        width: parent.width - 112px;
+        height: 24px;
+        text: root.title;
+        color: Palette.text;
+        font-size: 19px;
+        font-weight: 800;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 16px;
+        y: 34px;
+        width: parent.width - 112px;
+        height: 16px;
+        text: root.subtitle;
+        color: Palette.muted;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+    MiniButton {
+        x: parent.width - 88px;
+        y: 14px;
+        width: 72px;
+        height: 30px;
+        label: "Refresh";
+        clicked => { root.refresh(); }
+    }
+    Rectangle {
+        x: 0;
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Palette.border;
+    }
+}
+
+component NavTab inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
     callback clicked();
@@ -56,116 +235,370 @@ component TabButton inherits Rectangle {
     vertical-stretch: 1;
     background: transparent;
 
+    Rectangle {
+        x: (parent.width - 22px) / 2;
+        y: 0;
+        width: 22px;
+        height: 3px;
+        border-radius: 2px;
+        background: Palette.accent-2;
+        visible: root.active;
+    }
     Text {
         x: 0;
         y: 0;
         width: parent.width;
         height: parent.height;
         text: root.label;
-        color: root.active ? Palette.accent : Palette.muted;
-        font-size: 13px;
+        color: root.active ? Palette.accent-2 : Palette.muted;
+        font-size: 11px;
         font-weight: root.active ? 800 : 500;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-
-    Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: parent.height - 8px;
-        width: 28px;
-        height: 4px;
-        border-radius: 2px;
-        background: Palette.accent;
-        visible: root.active;
-    }
-
     TouchArea {
         clicked => { root.clicked(); }
     }
 }
 
-component FeatureCard inherits Rectangle {
-    in property <string> title;
-    in property <string> body;
+component VideoCardView inherits Rectangle {
+    in property <VideoCard> item;
+    callback play();
+    callback toggle-favorite();
+    callback share();
+    callback creator();
 
-    height: 106px;
+    height: 306px;
     horizontal-stretch: 1;
     vertical-stretch: 0;
-    border-radius: 16px;
-    background: Palette.surface;
+    border-radius: 18px;
+    background: Palette.card;
     border-width: 1px;
     border-color: Palette.border;
 
-    Text {
-        x: 16px;
-        y: 14px;
-        width: parent.width - 32px;
-        height: 22px;
-        text: root.title;
-        color: Palette.text;
-        font-size: 16px;
-        font-weight: 700;
-        vertical-alignment: center;
+    // Thumbnail with placeholder and play overlay
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 190px;
+        border-radius: 17px;
+        clip: true;
+        background: @linear-gradient(135deg, #1c1640 0%, #0e2230 100%);
+
+        Text {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            text: "SAGRA.TV";
+            color: Palette.accent;
+            font-size: 13px;
+            font-weight: 800;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            opacity: 0.55;
+        }
+
+        Image {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            visible: root.item.has-thumb;
+            source: root.item.thumb;
+            image-fit: cover;
+        }
+
+        Rectangle {
+            x: (parent.width - 52px) / 2;
+            y: (parent.height - 52px) / 2;
+            width: 52px;
+            height: 52px;
+            border-radius: 26px;
+            background: #99000000;
+            border-width: 1px;
+            border-color: #55ffffff;
+
+            Text {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                text: "▶";
+                color: #ffffff;
+                font-size: 20px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            x: parent.width - 62px;
+            y: parent.height - 32px;
+            width: 52px;
+            height: 22px;
+            border-radius: 11px;
+            background: #b308090d;
+
+            Text {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                text: root.item.duration;
+                color: #ffffff;
+                font-size: 11px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            clicked => { root.play(); }
+        }
     }
+
+    // Title
     Text {
-        x: 16px;
-        y: 42px;
-        width: parent.width - 32px;
-        height: 54px;
-        text: root.body;
-        color: Palette.muted;
-        font-size: 13px;
+        x: 12px;
+        y: 196px;
+        width: parent.width - 24px;
+        height: 40px;
+        text: root.item.title;
+        color: Palette.text;
+        font-size: 15px;
+        font-weight: 700;
         wrap: word-wrap;
         vertical-alignment: top;
+    }
+
+    // Creator row
+    Rectangle {
+        x: 12px;
+        y: 238px;
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        clip: true;
+        background: Palette.card-2;
+
+        Text {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            text: "@";
+            color: Palette.muted;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Image {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            visible: root.item.has-avatar;
+            source: root.item.avatar;
+            image-fit: cover;
+        }
+    }
+    Text {
+        x: 44px;
+        y: 238px;
+        width: parent.width - 44px - 126px;
+        height: 26px;
+        text: root.item.creator;
+        color: Palette.text;
+        font-size: 13px;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: parent.width - 126px;
+        y: 238px;
+        width: 114px;
+        height: 26px;
+        text: root.item.game;
+        color: Palette.accent-2;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    TouchArea {
+        x: 12px;
+        y: 238px;
+        width: parent.width - 138px;
+        height: 26px;
+        clicked => { root.creator(); }
+    }
+
+    // Meta + actions row
+    Text {
+        x: 12px;
+        y: 270px;
+        width: parent.width - 170px;
+        height: 28px;
+        text: "\{root.item.likes} likes · \{root.item.comments} comments · \{root.item.date}";
+        color: Palette.muted;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    MiniButton {
+        x: parent.width - 152px;
+        y: 270px;
+        width: 66px;
+        label: root.item.favorite ? "Saved" : "Save";
+        active: root.item.favorite;
+        clicked => { root.toggle-favorite(); }
+    }
+    MiniButton {
+        x: parent.width - 80px;
+        y: 270px;
+        width: 68px;
+        label: "Share";
+        clicked => { root.share(); }
     }
 }
 
-component InfoCard inherits Rectangle {
-    in property <string> title;
-    in property <string> body;
-
-    height: 118px;
+component SkeletonCard inherits Rectangle {
+    height: 306px;
     horizontal-stretch: 1;
     vertical-stretch: 0;
-    border-radius: 16px;
-    background: Palette.surface;
+    border-radius: 18px;
+    background: Palette.card;
     border-width: 1px;
     border-color: Palette.border;
 
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: 190px;
+        border-radius: 17px;
+        background: Palette.card-2;
+    }
+    Rectangle {
+        x: 12px;
+        y: 202px;
+        width: parent.width * 0.72;
+        height: 16px;
+        border-radius: 8px;
+        background: Palette.card-2;
+    }
+    Rectangle {
+        x: 12px;
+        y: 226px;
+        width: parent.width * 0.46;
+        height: 14px;
+        border-radius: 7px;
+        background: Palette.card-2;
+    }
+    Rectangle {
+        x: 12px;
+        y: 252px;
+        width: parent.width * 0.6;
+        height: 12px;
+        border-radius: 6px;
+        background: Palette.card-2;
+    }
+}
+
+component MessageCard inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <bool> is-error: false;
+    in property <string> action-label: "";
+    callback action();
+
+    height: 150px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: 18px;
+    background: Palette.card;
+    border-width: 1px;
+    border-color: root.is-error ? Palette.error : Palette.border;
+
     Text {
         x: 16px;
-        y: 14px;
+        y: 16px;
         width: parent.width - 32px;
-        height: 22px;
+        height: 26px;
         text: root.title;
-        color: Palette.text;
+        color: root.is-error ? Palette.error : Palette.text;
         font-size: 16px;
         font-weight: 700;
         vertical-alignment: center;
     }
     Text {
         x: 16px;
-        y: 42px;
+        y: 46px;
         width: parent.width - 32px;
-        height: 66px;
+        height: 48px;
         text: root.body;
         color: Palette.muted;
         font-size: 13px;
         wrap: word-wrap;
         vertical-alignment: top;
+    }
+    if root.action-label != "" : Rectangle {
+        x: 16px;
+        y: 104px;
+        width: 120px;
+        height: 32px;
+        border-radius: 16px;
+        background: Palette.accent-soft;
+        border-width: 1px;
+        border-color: Palette.accent;
+
+        Text {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            text: root.action-label;
+            color: Palette.accent-2;
+            font-size: 12px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        TouchArea {
+            clicked => { root.action(); }
+        }
     }
 }
 
 export component AppWindow inherits Window {
-    title: "Segra TV";
+    title: "Sagra.tv";
     preferred-width: 412px;
     preferred-height: 880px;
     background: Palette.bg;
 
     in-out property <int> tab: 0;
 
-    // Games tab state
+    // ---------- Home feed ----------
+    in-out property <[VideoCard]> feed: [];
+    in-out property <bool> feed-loading: true;
+    in-out property <string> feed-error: "";
+    in-out property <int> feed-total: 0;
+    in-out property <int> feed-sort: 0;
+    in-out property <string> feed-game: "";
+    in-out property <string> feed-count-label: "";
+
+    // ---------- Discover ----------
+    in-out property <int> search-mode: 0;
     in-out property <string> query: "";
+    in-out property <[VideoCard]> search-results: [];
+    in-out property <int> search-total: 0;
+    in-out property <string> search-label: "";
+    in-out property <[string]> recent-searches: [];
     in-out property <[string]> games: [];
     in-out property <int> match-count: 0;
     in-out property <int> showing-count: 0;
@@ -173,21 +606,58 @@ export component AppWindow inherits Window {
     in-out property <bool> games-loading: true;
     in-out property <string> games-error: "";
 
-    // Download tab state
+    // ---------- Library ----------
+    in-out property <[VideoCard]> favorites: [];
+    in-out property <[VideoCard]> history: [];
+
+    // ---------- Download ----------
     in-out property <bool> release-loading: true;
     in-out property <string> release-error: "";
     in-out property <string> release-version: "";
     in-out property <string> release-date: "";
     in-out property <string> release-size: "";
     in-out property <string> download-url: "https://github.com/Segergren/Segra/releases/latest/download/Segra-win-Setup.exe";
-
-    // Live GitHub stats
     in-out property <string> stars: "-";
     in-out property <string> forks: "-";
 
+    // ---------- Creator ----------
+    in-out property <bool> view-creator: false;
+    in-out property <string> creator-name: "";
+    in-out property <image> creator-avatar;
+    in-out property <bool> creator-has-avatar: false;
+    in-out property <[VideoCard]> creator-videos: [];
+    in-out property <bool> creator-loading: false;
+    in-out property <string> creator-error: "";
+    in-out property <string> creator-count-label: "";
+
+    // ---------- Settings ----------
+    in-out property <bool> show-thumbnails: true;
+    in-out property <bool> show-avatars: true;
+    in-out property <string> app-version: "1.0.0";
+    in-out property <string> store-status: "";
+
     callback open-url(string);
     callback refresh();
+    callback set-feed-sort(int);
+    callback load-more-feed();
+    callback clear-game-filter();
+    callback open-video(string, string, string);
+    callback toggle-favorite(string);
+    callback share-video(string, string);
+    callback copy-video(string);
+    callback open-creator(string, string, string);
+    callback close-creator();
     callback search-changed(string);
+    callback search-submitted(string);
+    callback set-search-mode(int);
+    callback use-search(string);
+    callback clear-searches();
+    callback open-game(string);
+    callback clear-history();
+    callback toggle-thumbnails(bool);
+    callback toggle-avatars(bool);
+    callback clear-image-cache();
+    callback tab-changed(int);
 
     Rectangle {
         x: 0;
@@ -196,11 +666,12 @@ export component AppWindow inherits Window {
         height: parent.height;
         background: Palette.bg;
 
+        // Content area above the tab bar
         Rectangle {
             x: 0;
             y: 0;
             width: parent.width;
-            height: parent.height - 64px;
+            height: parent.height - 62px;
             background: Palette.bg;
 
             // ================= HOME =================
@@ -211,197 +682,141 @@ export component AppWindow inherits Window {
                 height: parent.height;
                 background: Palette.bg;
 
-                ScrollView {
+                VerticalLayout {
                     x: 0;
                     y: 0;
                     width: parent.width;
-                    height: parent.height;
+                    height: 56px;
+
+                    TopBar {
+                        title: "SAGRA.TV";
+                        subtitle: "Gameplay clips from segra.tv · independent client";
+                        refresh => { root.refresh(); }
+                    }
+                }
+
+                ScrollView {
+                    x: 0;
+                    y: 56px;
+                    width: parent.width;
+                    height: parent.height - 56px;
 
                     VerticalLayout {
                         width: parent.width;
-                        padding: 16px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 20px;
                         spacing: 12px;
 
-                        // Hero card
-                        Rectangle {
-                            height: 280px;
+                        if root.feed-game != "" : Rectangle {
+                            height: 40px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            border-radius: 20px;
-                            background: Palette.surface;
+                            border-radius: 12px;
+                            background: Palette.accent-soft;
                             border-width: 1px;
-                            border-color: Palette.border;
+                            border-color: Palette.accent;
 
                             Text {
-                                x: 18px;
-                                y: 18px;
-                                width: parent.width - 36px;
-                                height: 20px;
-                                text: "SEGRA · GAME CLIPPER";
-                                color: Palette.accent;
-                                font-size: 12px;
-                                font-weight: 800;
-                            }
-                            Text {
-                                x: 18px;
-                                y: 44px;
-                                width: parent.width - 36px;
-                                height: 108px;
-                                text: "Record your games and share the best parts.";
+                                x: 12px;
+                                y: 0;
+                                width: parent.width - 84px;
+                                height: parent.height;
+                                text: "Game: \{root.feed-game}";
                                 color: Palette.text;
-                                font-size: 26px;
-                                font-weight: 800;
-                                wrap: word-wrap;
-                                vertical-alignment: top;
-                            }
-                            Text {
-                                x: 18px;
-                                y: 158px;
-                                width: parent.width - 36px;
-                                height: 76px;
-                                text: "Save what just happened with one key, or let Segra clip your kills for you. Upload it and drop the link in your group chat.";
-                                color: Palette.muted;
                                 font-size: 13px;
-                                wrap: word-wrap;
-                                vertical-alignment: top;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                overflow: elide;
                             }
-                            Text {
-                                x: 18px;
-                                y: 244px;
-                                width: parent.width - 36px;
-                                height: 18px;
-                                text: "Free · Open source · GPLv2";
-                                color: Palette.muted;
-                                font-size: 12px;
+                            MiniButton {
+                                x: parent.width - 72px;
+                                y: 6px;
+                                width: 62px;
+                                label: "Clear";
+                                active: true;
+                                clicked => { root.clear-game-filter(); }
                             }
                         }
 
-                        // Live GitHub stats
-                        Rectangle {
-                            height: 88px;
+                        HorizontalLayout {
+                            height: 36px;
                             horizontal-stretch: 1;
-                            vertical-stretch: 0;
-                            border-radius: 16px;
-                            background: Palette.surface;
-                            border-width: 1px;
-                            border-color: Palette.border;
+                            spacing: 8px;
 
-                            Text {
-                                x: 0;
-                                y: 14px;
-                                width: parent.width / 3;
-                                height: 32px;
-                                text: root.stars;
-                                color: Palette.accent;
-                                font-size: 22px;
-                                font-weight: 800;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                            FilterChip {
+                                label: "Latest";
+                                active: root.feed-sort == 0;
+                                clicked => { root.set-feed-sort(0); }
                             }
-                            Text {
-                                x: 0;
-                                y: 48px;
-                                width: parent.width / 3;
-                                height: 20px;
-                                text: "GitHub stars";
-                                color: Palette.muted;
-                                font-size: 12px;
-                                horizontal-alignment: center;
+                            FilterChip {
+                                label: "Popular";
+                                active: root.feed-sort == 1;
+                                clicked => { root.set-feed-sort(1); }
                             }
-                            Text {
-                                x: parent.width / 3;
-                                y: 14px;
-                                width: parent.width / 3;
-                                height: 32px;
-                                text: root.forks;
-                                color: Palette.accent;
-                                font-size: 22px;
-                                font-weight: 800;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                            FilterChip {
+                                label: "Oldest";
+                                active: root.feed-sort == 2;
+                                clicked => { root.set-feed-sort(2); }
                             }
-                            Text {
-                                x: parent.width / 3;
-                                y: 48px;
-                                width: parent.width / 3;
-                                height: 20px;
-                                text: "GitHub forks";
-                                color: Palette.muted;
-                                font-size: 12px;
-                                horizontal-alignment: center;
-                            }
-                            Text {
-                                x: parent.width * 2 / 3;
-                                y: 14px;
-                                width: parent.width / 3;
-                                height: 32px;
-                                text: "GPLv2";
-                                color: Palette.accent;
-                                font-size: 22px;
-                                font-weight: 800;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            Text {
-                                x: parent.width * 2 / 3;
-                                y: 48px;
-                                width: parent.width / 3;
-                                height: 20px;
-                                text: "License";
-                                color: Palette.muted;
-                                font-size: 12px;
-                                horizontal-alignment: center;
-                            }
-                        }
-
-                        ActionButton {
-                            label: "Download for Windows";
-                            clicked => { root.open-url(root.download-url); }
-                        }
-                        ActionButton {
-                            label: "View on GitHub";
-                            secondary: true;
-                            clicked => { root.open-url("https://github.com/Segergren/Segra"); }
                         }
 
                         Text {
-                            height: 28px;
+                            height: 18px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: "Why Segra";
-                            color: Palette.text;
-                            font-size: 18px;
-                            font-weight: 800;
-                            vertical-alignment: bottom;
+                            text: root.feed-count-label;
+                            color: Palette.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
                         }
 
-                        FeatureCard {
-                            title: "Automatic Clipping";
-                            body: "Just play, no hotkey needed. Segra picks up kills, assists and deaths while you play and cuts your kills into one highlight video.";
-                        }
-                        FeatureCard {
-                            title: "Wide Compatibility";
-                            body: "Verified with games like CS2, Valorant, Fortnite and Overwatch. Any game that runs on your PC can be recorded on day one.";
-                        }
-                        FeatureCard {
-                            title: "Community Driven";
-                            body: "Built on OBS and free to use. Found a bug or have an idea? Open an issue or send a pull request on GitHub.";
-                        }
-                        FeatureCard {
-                            title: "Easy Sharing";
-                            body: "Cut a clip in the editor and upload it. Then drop the link in your group chat and share the moment.";
+                        if root.feed-loading : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 12px;
+                            SkeletonCard {}
+                            SkeletonCard {}
                         }
 
-                        ActionButton {
-                            label: "Open segra.tv";
+                        if !root.feed-loading && root.feed-error != "" : MessageCard {
+                            title: "Could not load clips";
+                            body: "Check your connection and tap Retry. Details: \{root.feed-error}";
+                            is-error: true;
+                            action-label: "Retry";
+                            action => { root.refresh(); }
+                        }
+
+                        if !root.feed-loading && root.feed-error == "" && root.feed.length == 0 : MessageCard {
+                            title: "No clips found";
+                            body: "No public clips match this filter yet.";
+                            action-label: "Clear filter";
+                            action => { root.clear-game-filter(); }
+                        }
+
+                        if !root.feed-loading && root.feed-error == "" : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 12px;
+
+                            for card in root.feed : VideoCardView {
+                                item: card;
+                                play => { root.open-video(card.stream-url, card.title, card.id); }
+                                toggle-favorite => { root.toggle-favorite(card.id); }
+                                share => { root.share-video(card.web-url, card.title); }
+                                creator => { root.open-creator(card.creator-id, card.creator, card.creator-avatar-url); }
+                            }
+                        }
+
+                        if !root.feed-loading && root.feed-error == "" && root.feed.length > 0 && root.feed.length < root.feed-total : PrimaryButton {
+                            label: "Load more clips";
                             secondary: true;
-                            clicked => { root.open-url("https://segra.tv/"); }
+                            clicked => { root.load-more-feed(); }
                         }
                     }
                 }
             }
 
-            // ================= GAMES =================
+            // ================= DISCOVER =================
             if root.tab == 1 : Rectangle {
                 x: 0;
                 y: 0;
@@ -409,45 +824,56 @@ export component AppWindow inherits Window {
                 height: parent.height;
                 background: Palette.bg;
 
-                ScrollView {
+                VerticalLayout {
                     x: 0;
                     y: 0;
                     width: parent.width;
-                    height: parent.height;
+                    height: 56px;
+
+                    TopBar {
+                        title: "Discover";
+                        subtitle: "Search clips and supported games";
+                        refresh => { root.refresh(); }
+                    }
+                }
+
+                ScrollView {
+                    x: 0;
+                    y: 56px;
+                    width: parent.width;
+                    height: parent.height - 56px;
 
                     VerticalLayout {
                         width: parent.width;
-                        padding: 16px;
-                        spacing: 10px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 20px;
+                        spacing: 12px;
 
-                        Text {
-                            height: 34px;
-                            horizontal-stretch: 1;
-                            vertical-stretch: 0;
-                            text: "Supported Games";
-                            color: Palette.text;
-                            font-size: 24px;
-                            font-weight: 800;
-                            vertical-alignment: center;
-                        }
-                        Text {
+                        HorizontalLayout {
                             height: 36px;
                             horizontal-stretch: 1;
-                            vertical-stretch: 0;
-                            text: root.total-games-label != "" ? "\{root.total-games-label} games supported on Segra · Game data by IGDB.com" : "Games supported on Segra · Game data by IGDB.com";
-                            color: Palette.muted;
-                            font-size: 13px;
-                            wrap: word-wrap;
-                            vertical-alignment: top;
+                            spacing: 8px;
+
+                            FilterChip {
+                                label: "Clips";
+                                active: root.search-mode == 0;
+                                clicked => { root.set-search-mode(0); }
+                            }
+                            FilterChip {
+                                label: "Games";
+                                active: root.search-mode == 1;
+                                clicked => { root.set-search-mode(1); }
+                            }
                         }
 
-                        // Search box
                         Rectangle {
-                            height: 46px;
+                            height: 48px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            border-radius: 12px;
-                            background: Palette.surface;
+                            border-radius: 14px;
+                            background: Palette.card;
                             border-width: 1px;
                             border-color: Palette.border;
 
@@ -456,9 +882,9 @@ export component AppWindow inherits Window {
                                 y: 0;
                                 width: parent.width - 28px;
                                 height: parent.height;
-                                text: "Search games";
+                                text: root.search-mode == 0 ? "Search clips, creators, games" : "Search supported games";
                                 color: Palette.muted;
-                                font-size: 15px;
+                                font-size: 14px;
                                 vertical-alignment: center;
                                 visible: root.query == "";
                             }
@@ -469,71 +895,163 @@ export component AppWindow inherits Window {
                                 height: parent.height;
                                 vertical-alignment: center;
                                 color: Palette.text;
-                                font-size: 15px;
+                                font-size: 14px;
                                 text <=> root.query;
                                 edited => { root.search-changed(self.text); }
+                                accepted => { root.search-submitted(self.text); }
                             }
                         }
 
-                        if root.games-loading : Text {
-                            height: 24px;
+                        if root.search-mode == 0 && root.query == "" && root.recent-searches.length > 0 : Rectangle {
+                            height: root.recent-searches.length * 38px + 54px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: "Loading games from segra.tv...";
-                            color: Palette.muted;
-                            font-size: 13px;
-                        }
-
-                        if !root.games-loading && root.games-error != "" : VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 8px;
-                            Text {
-                                height: 40px;
-                                horizontal-stretch: 1;
-                                text: "Could not load games: \{root.games-error}";
-                                color: Palette.error;
-                                font-size: 13px;
-                                wrap: word-wrap;
-                            }
-                            ActionButton {
-                                label: "Retry";
-                                secondary: true;
-                                clicked => { root.refresh(); }
-                            }
-                        }
-
-                        if !root.games-loading && root.games-error == "" : Text {
-                            height: 22px;
-                            horizontal-stretch: 1;
-                            vertical-stretch: 0;
-                            text: root.match-count > root.showing-count ? "Showing \{root.showing-count} of \{root.match-count} matches" : "\{root.match-count} matches";
-                            color: Palette.muted;
-                            font-size: 13px;
-                        }
-
-                        for g in root.games : Rectangle {
-                            height: 46px;
-                            horizontal-stretch: 1;
-                            vertical-stretch: 0;
-                            border-radius: 12px;
-                            background: Palette.surface;
+                            border-radius: 14px;
+                            background: Palette.card;
+                            border-width: 1px;
+                            border-color: Palette.border;
 
                             Text {
                                 x: 14px;
-                                y: 0;
-                                width: parent.width - 28px;
-                                height: parent.height;
-                                text: g;
+                                y: 10px;
+                                width: parent.width - 110px;
+                                height: 24px;
+                                text: "Recent searches";
                                 color: Palette.text;
-                                font-size: 14px;
+                                font-size: 13px;
+                                font-weight: 700;
                                 vertical-alignment: center;
+                            }
+                            MiniButton {
+                                x: parent.width - 78px;
+                                y: 8px;
+                                width: 64px;
+                                label: "Clear";
+                                clicked => { root.clear-searches(); }
+                            }
+                            for term[index] in root.recent-searches : Rectangle {
+                                x: 14px;
+                                y: 42px + index * 38px;
+                                width: parent.width - 28px;
+                                height: 34px;
+                                border-radius: 10px;
+                                background: Palette.card-2;
+
+                                Text {
+                                    x: 10px;
+                                    y: 0;
+                                    width: parent.width - 20px;
+                                    height: parent.height;
+                                    text: term;
+                                    color: Palette.muted;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                TouchArea {
+                                    clicked => { root.use-search(term); }
+                                }
+                            }
+                        }
+
+                        if root.search-mode == 0 : Text {
+                            height: 20px;
+                            horizontal-stretch: 1;
+                            vertical-stretch: 0;
+                            text: root.search-label;
+                            color: Palette.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+
+                        if root.search-mode == 0 && root.search-results.length == 0 && root.query != "" : MessageCard {
+                            title: "No clips found";
+                            body: "Try another word, or check the spelling. Search looks in titles, descriptions, creators and game names.";
+                        }
+
+                        if root.search-mode == 0 : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 12px;
+
+                            for card in root.search-results : VideoCardView {
+                                item: card;
+                                play => { root.open-video(card.stream-url, card.title, card.id); }
+                                toggle-favorite => { root.toggle-favorite(card.id); }
+                                share => { root.share-video(card.web-url, card.title); }
+                                creator => { root.open-creator(card.creator-id, card.creator, card.creator-avatar-url); }
+                            }
+                        }
+
+                        if root.search-mode == 1 : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 8px;
+
+                            if root.games-loading : Text {
+                                height: 24px;
+                                horizontal-stretch: 1;
+                                text: "Loading games from segra.tv...";
+                                color: Palette.muted;
+                                font-size: 13px;
+                            }
+
+                            if !root.games-loading && root.games-error != "" : VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 8px;
+                                MessageCard {
+                                    title: "Could not load games";
+                                    body: "Check your connection and tap Retry. Details: \{root.games-error}";
+                                    is-error: true;
+                                    action-label: "Retry";
+                                    action => { root.refresh(); }
+                                }
+                            }
+
+                            if !root.games-loading && root.games-error == "" : Text {
+                                height: 22px;
+                                horizontal-stretch: 1;
+                                vertical-stretch: 0;
+                                text: root.match-count > root.showing-count ? "Showing \{root.showing-count} of \{root.match-count} games · tap a game to filter Home" : "\{root.match-count} games · tap a game to filter Home";
+                                color: Palette.muted;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                            }
+
+                            if !root.games-loading && root.games-error == "" : VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 8px;
+
+                                for g in root.games : Rectangle {
+                                    height: 46px;
+                                    horizontal-stretch: 1;
+                                    vertical-stretch: 0;
+                                    border-radius: 12px;
+                                    background: Palette.card;
+                                    border-width: 1px;
+                                    border-color: Palette.border;
+
+                                    Text {
+                                        x: 14px;
+                                        y: 0;
+                                        width: parent.width - 28px;
+                                        height: parent.height;
+                                        text: g;
+                                        color: Palette.text;
+                                        font-size: 14px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    TouchArea {
+                                        clicked => { root.open-game(g); }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // ================= DOWNLOAD =================
+            // ================= LIBRARY =================
             if root.tab == 2 : Rectangle {
                 x: 0;
                 y: 0;
@@ -541,45 +1059,155 @@ export component AppWindow inherits Window {
                 height: parent.height;
                 background: Palette.bg;
 
-                ScrollView {
+                VerticalLayout {
                     x: 0;
                     y: 0;
                     width: parent.width;
-                    height: parent.height;
+                    height: 56px;
+
+                    TopBar {
+                        title: "Library";
+                        subtitle: "Stored on this device only";
+                        refresh => { root.refresh(); }
+                    }
+                }
+
+                ScrollView {
+                    x: 0;
+                    y: 56px;
+                    width: parent.width;
+                    height: parent.height - 56px;
 
                     VerticalLayout {
                         width: parent.width;
-                        padding: 16px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 20px;
                         spacing: 12px;
 
                         Text {
-                            height: 34px;
+                            height: 26px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: "Download Segra";
+                            text: "Favorites (\{root.favorites.length})";
                             color: Palette.text;
-                            font-size: 24px;
+                            font-size: 17px;
                             font-weight: 800;
                             vertical-alignment: center;
                         }
-                        Text {
-                            height: 54px;
+
+                        if root.favorites.length == 0 : MessageCard {
+                            title: "No favorites yet";
+                            body: "Tap Save on a clip to keep it here. Favorites stay on this device.";
+                        }
+
+                        if root.favorites.length > 0 : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 12px;
+                            for card in root.favorites : VideoCardView {
+                                item: card;
+                                play => { root.open-video(card.stream-url, card.title, card.id); }
+                                toggle-favorite => { root.toggle-favorite(card.id); }
+                                share => { root.share-video(card.web-url, card.title); }
+                                creator => { root.open-creator(card.creator-id, card.creator, card.creator-avatar-url); }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            height: 30px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: "Free, open-source game recorder built on OBS. Segra runs on Windows 10/11 (x64). Tap the button below to start the download in your browser.";
+
+                            Text {
+                                horizontal-stretch: 1;
+                                height: 30px;
+                                text: "Watch history (\{root.history.length})";
+                                color: Palette.text;
+                                font-size: 17px;
+                                font-weight: 800;
+                                vertical-alignment: center;
+                            }
+                            MiniButton {
+                                width: 72px;
+                                label: "Clear";
+                                active: root.history.length > 0;
+                                clicked => { root.clear-history(); }
+                            }
+                        }
+
+                        if root.history.length == 0 : MessageCard {
+                            title: "No watch history";
+                            body: "Clips you open are listed here. Clear the list at any time.";
+                        }
+
+                        if root.history.length > 0 : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 12px;
+                            for card in root.history : VideoCardView {
+                                item: card;
+                                play => { root.open-video(card.stream-url, card.title, card.id); }
+                                toggle-favorite => { root.toggle-favorite(card.id); }
+                                share => { root.share-video(card.web-url, card.title); }
+                                creator => { root.open-creator(card.creator-id, card.creator, card.creator-avatar-url); }
+                            }
+                        }
+
+                        Text {
+                            height: 40px;
+                            horizontal-stretch: 1;
+                            vertical-stretch: 0;
+                            text: "Favorites and history are saved in a local SQLite database. They are not synced to segra.tv.";
                             color: Palette.muted;
-                            font-size: 13px;
+                            font-size: 12px;
                             wrap: word-wrap;
                             vertical-alignment: top;
                         }
+                    }
+                }
+            }
 
-                        // Latest release card
+            // ================= DOWNLOAD =================
+            if root.tab == 3 : Rectangle {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                background: Palette.bg;
+
+                VerticalLayout {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: 56px;
+
+                    TopBar {
+                        title: "Download";
+                        subtitle: "Segra recorder for Windows";
+                        refresh => { root.refresh(); }
+                    }
+                }
+
+                ScrollView {
+                    x: 0;
+                    y: 56px;
+                    width: parent.width;
+                    height: parent.height - 56px;
+
+                    VerticalLayout {
+                        width: parent.width;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 20px;
+                        spacing: 12px;
+
                         Rectangle {
-                            height: 132px;
+                            height: 168px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            border-radius: 16px;
-                            background: Palette.surface;
+                            border-radius: 18px;
+                            background: @linear-gradient(135deg, #1c1640 0%, #0e2230 100%);
                             border-width: 1px;
                             border-color: Palette.border;
 
@@ -589,24 +1217,25 @@ export component AppWindow inherits Window {
                                 width: parent.width - 32px;
                                 height: 18px;
                                 text: "LATEST WINDOWS RELEASE";
-                                color: Palette.accent;
+                                color: Palette.accent-2;
                                 font-size: 11px;
                                 font-weight: 800;
                             }
                             Text {
                                 x: 16px;
-                                y: 36px;
+                                y: 38px;
                                 width: parent.width - 32px;
-                                height: 36px;
+                                height: 38px;
                                 text: root.release-loading ? "Checking GitHub..." : (root.release-version == "" ? "Segra for Windows" : "Segra v\{root.release-version}");
                                 color: Palette.text;
-                                font-size: 24px;
+                                font-size: 26px;
                                 font-weight: 800;
                                 vertical-alignment: center;
+                                overflow: elide;
                             }
                             Text {
                                 x: 16px;
-                                y: 78px;
+                                y: 86px;
                                 width: parent.width - 32px;
                                 height: 40px;
                                 text: root.release-error != "" ? "GitHub info is not available: \{root.release-error}" : (root.release-loading ? "" : "Released \{root.release-date} · Installer \{root.release-size}");
@@ -615,32 +1244,41 @@ export component AppWindow inherits Window {
                                 wrap: word-wrap;
                                 vertical-alignment: top;
                             }
+                            Text {
+                                x: 16px;
+                                y: 134px;
+                                width: parent.width - 32px;
+                                height: 20px;
+                                text: "GitHub stars \{root.stars} · forks \{root.forks}";
+                                color: Palette.muted;
+                                font-size: 12px;
+                            }
                         }
 
-                        ActionButton {
+                        PrimaryButton {
                             label: "Download for Windows";
                             clicked => { root.open-url(root.download-url); }
                         }
-                        ActionButton {
+                        PrimaryButton {
                             label: "Releases and changelog";
                             secondary: true;
                             clicked => { root.open-url("https://github.com/Segergren/Segra/releases"); }
                         }
 
-                        InfoCard {
+                        MessageCard {
+                            title: "Windows recorder";
+                            body: "Segra records games on Windows 10/11 (x64). The Android app plays and searches clips that are already public on segra.tv.";
+                        }
+                        MessageCard {
                             title: "Install in three steps";
                             body: "1. Download Segra-win-Setup.exe.\n2. Run the installer and follow the prompts.\n3. Launch Segra, pick a recording folder and play.";
                         }
-                        InfoCard {
-                            title: "System requirements";
-                            body: "Minimum: Windows 10 64-bit (1903 or newer), a modern x64 CPU and about 250 MB free disk. GPU encoders (NVENC, VCE/AMF, Quick Sync) are recommended.";
-                        }
-                        InfoCard {
+                        MessageCard {
                             title: "Is Segra safe?";
-                            body: "Yes. Segra is open source under GPLv2, so anyone can audit the code. Builds are code-signed by the SignPath Foundation.";
+                            body: "Segra is open source under GPLv2, so anyone can audit the code. Builds are code-signed by the SignPath Foundation.";
                         }
 
-                        ActionButton {
+                        PrimaryButton {
                             label: "Open download page on segra.tv";
                             secondary: true;
                             clicked => { root.open-url("https://segra.tv/download"); }
@@ -650,85 +1288,283 @@ export component AppWindow inherits Window {
             }
 
             // ================= MORE =================
-            if root.tab == 3 : Rectangle {
+            if root.tab == 4 : Rectangle {
                 x: 0;
                 y: 0;
                 width: parent.width;
                 height: parent.height;
                 background: Palette.bg;
 
-                ScrollView {
+                VerticalLayout {
                     x: 0;
                     y: 0;
                     width: parent.width;
-                    height: parent.height;
+                    height: 56px;
+
+                    TopBar {
+                        title: "More";
+                        subtitle: "Settings, links and about";
+                        refresh => { root.refresh(); }
+                    }
+                }
+
+                ScrollView {
+                    x: 0;
+                    y: 56px;
+                    width: parent.width;
+                    height: parent.height - 56px;
 
                     VerticalLayout {
                         width: parent.width;
-                        padding: 16px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 20px;
                         spacing: 10px;
 
                         Text {
-                            height: 34px;
+                            height: 24px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: "More";
-                            color: Palette.text;
-                            font-size: 24px;
+                            text: "APPEARANCE & DATA";
+                            color: Palette.muted;
+                            font-size: 11px;
                             font-weight: 800;
                             vertical-alignment: center;
                         }
-
-                        InfoCard {
-                            title: "Segra TV for Android";
-                            body: "A native Android app written in Rust for segra.tv. Version 1.0.0. No WebView: the interface is drawn natively with Slint.";
+                        ToggleRow {
+                            label: "Load thumbnails";
+                            checked: root.show-thumbnails;
+                            toggled(v) => { root.toggle-thumbnails(v); }
+                        }
+                        ToggleRow {
+                            label: "Load creator avatars";
+                            checked: root.show-avatars;
+                            toggled(v) => { root.toggle-avatars(v); }
+                        }
+                        PrimaryButton {
+                            label: "Clear image cache";
+                            secondary: true;
+                            clicked => { root.clear-image-cache(); }
                         }
 
-                        ActionButton {
+                        Text {
+                            height: 24px;
+                            horizontal-stretch: 1;
+                            vertical-stretch: 0;
+                            text: "LINKS";
+                            color: Palette.muted;
+                            font-size: 11px;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                        }
+                        PrimaryButton {
                             label: "Website · segra.tv";
                             secondary: true;
                             clicked => { root.open-url("https://segra.tv/"); }
                         }
-                        ActionButton {
+                        PrimaryButton {
                             label: "GitHub · Segergren/Segra";
                             secondary: true;
                             clicked => { root.open-url("https://github.com/Segergren/Segra"); }
                         }
-                        ActionButton {
-                            label: "Releases and changelog";
-                            secondary: true;
-                            clicked => { root.open-url("https://github.com/Segergren/Segra/releases"); }
-                        }
-                        ActionButton {
+                        PrimaryButton {
                             label: "Discord community";
                             secondary: true;
                             clicked => { root.open-url("https://discord.gg/6JbPTS9weF"); }
                         }
-                        ActionButton {
+                        PrimaryButton {
                             label: "Supporters";
                             secondary: true;
                             clicked => { root.open-url("https://segra.tv/supporters"); }
                         }
-                        ActionButton {
+                        PrimaryButton {
                             label: "Privacy policy";
                             secondary: true;
                             clicked => { root.open-url("https://segra.tv/privacy"); }
                         }
-                        ActionButton {
+                        PrimaryButton {
                             label: "Terms of service";
                             secondary: true;
                             clicked => { root.open-url("https://segra.tv/terms"); }
                         }
 
                         Text {
-                            height: 44px;
+                            height: 24px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: "Segra is open source under GPLv2. This app is a native client for the Segra website.";
+                            text: "ABOUT";
+                            color: Palette.muted;
+                            font-size: 11px;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                        }
+                        MessageCard {
+                            title: "Sagra.tv for Android";
+                            body: "Version \{root.app-version}. Native Android app written in Rust with Slint and an ExoPlayer video player. No WebView. Independent client for segra.tv; not affiliated with Segra.";
+                        }
+                        Text {
+                            height: 18px;
+                            horizontal-stretch: 1;
+                            vertical-stretch: 0;
+                            text: root.store-status;
+                            color: Palette.muted;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ================= CREATOR OVERLAY =================
+        if root.view-creator : Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            background: Palette.bg;
+
+            TouchArea {}
+
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: 56px;
+                background: Palette.bg;
+
+                MiniButton {
+                    x: 14px;
+                    y: 14px;
+                    width: 66px;
+                    label: "Back";
+                    clicked => { root.close-creator(); }
+                }
+                Text {
+                    x: 90px;
+                    y: 0;
+                    width: parent.width - 104px;
+                    height: 56px;
+                    text: root.creator-name;
+                    color: Palette.text;
+                    font-size: 17px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle {
+                    x: 0;
+                    y: 55px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Palette.border;
+                }
+            }
+
+            ScrollView {
+                x: 0;
+                y: 56px;
+                width: parent.width;
+                height: parent.height - 56px;
+
+                VerticalLayout {
+                    width: parent.width;
+                    padding: 14px;
+                    spacing: 12px;
+
+                    Rectangle {
+                        height: 104px;
+                        horizontal-stretch: 1;
+                        vertical-stretch: 0;
+                        border-radius: 18px;
+                        background: Palette.card;
+                        border-width: 1px;
+                        border-color: Palette.border;
+
+                        Rectangle {
+                            x: 16px;
+                            y: 20px;
+                            width: 64px;
+                            height: 64px;
+                            border-radius: 32px;
+                            clip: true;
+                            background: Palette.card-2;
+
+                            Text {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: parent.height;
+                                text: "@";
+                                color: Palette.muted;
+                                font-size: 24px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            Image {
+                                x: 0;
+                                y: 0;
+                                width: parent.width;
+                                height: parent.height;
+                                visible: root.creator-has-avatar;
+                                source: root.creator-avatar;
+                                image-fit: cover;
+                            }
+                        }
+                        Text {
+                            x: 94px;
+                            y: 22px;
+                            width: parent.width - 108px;
+                            height: 28px;
+                            text: root.creator-name;
+                            color: Palette.text;
+                            font-size: 19px;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            x: 94px;
+                            y: 54px;
+                            width: parent.width - 108px;
+                            height: 32px;
+                            text: root.creator-count-label;
                             color: Palette.muted;
                             font-size: 12px;
                             wrap: word-wrap;
                             vertical-alignment: top;
+                        }
+                    }
+
+                    if root.creator-loading : Text {
+                        height: 24px;
+                        horizontal-stretch: 1;
+                        text: "Loading clips...";
+                        color: Palette.muted;
+                        font-size: 13px;
+                    }
+
+                    if !root.creator-loading && root.creator-error != "" : MessageCard {
+                        title: "Could not load creator";
+                        body: "Details: \{root.creator-error}";
+                        is-error: true;
+                    }
+
+                    if !root.creator-loading && root.creator-error == "" && root.creator-videos.length == 0 : MessageCard {
+                        title: "No public clips";
+                        body: "This creator has no public clips right now.";
+                    }
+
+                    if !root.creator-loading && root.creator-error == "" : VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 12px;
+                        for card in root.creator-videos : VideoCardView {
+                            item: card;
+                            play => { root.open-video(card.stream-url, card.title, card.id); }
+                            toggle-favorite => { root.toggle-favorite(card.id); }
+                            share => { root.share-video(card.web-url, card.title); }
+                            creator => { }
                         }
                     }
                 }
@@ -738,10 +1574,10 @@ export component AppWindow inherits Window {
         // ================= TAB BAR =================
         Rectangle {
             x: 0;
-            y: parent.height - 64px;
+            y: parent.height - 62px;
             width: parent.width;
-            height: 64px;
-            background: #0c1219;
+            height: 62px;
+            background: Palette.surface;
 
             Rectangle {
                 x: 0;
@@ -758,25 +1594,30 @@ export component AppWindow inherits Window {
                 height: parent.height - 1px;
                 spacing: 0px;
 
-                TabButton {
+                NavTab {
                     label: "Home";
                     active: root.tab == 0;
-                    clicked => { root.tab = 0; }
+                    clicked => { root.tab = 0; root.tab-changed(0); }
                 }
-                TabButton {
-                    label: "Games";
+                NavTab {
+                    label: "Discover";
                     active: root.tab == 1;
-                    clicked => { root.tab = 1; }
+                    clicked => { root.tab = 1; root.tab-changed(1); }
                 }
-                TabButton {
-                    label: "Download";
+                NavTab {
+                    label: "Library";
                     active: root.tab == 2;
-                    clicked => { root.tab = 2; }
+                    clicked => { root.tab = 2; root.tab-changed(2); }
                 }
-                TabButton {
-                    label: "More";
+                NavTab {
+                    label: "Download";
                     active: root.tab == 3;
-                    clicked => { root.tab = 3; }
+                    clicked => { root.tab = 3; root.tab-changed(3); }
+                }
+                NavTab {
+                    label: "More";
+                    active: root.tab == 4;
+                    clicked => { root.tab = 4; root.tab-changed(4); }
                 }
             }
         }

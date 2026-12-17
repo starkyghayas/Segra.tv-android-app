@@ -3,6 +3,11 @@ name: Build Android
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'branding/**'
+      - 'scripts/**'
+      - 'README.md'
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -23,7 +28,7 @@ jobs:
           workspaces: rust
 
       - name: Test core logic
-        run: cargo test --manifest-path rust/Cargo.toml -p segra-core
+        run: cargo test --manifest-path rust/Cargo.toml -p segra-core -- --nocapture
 
   build:
     runs-on: ubuntu-latest
@@ -62,11 +67,23 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+      - name: Build debug APKs, release APKs and AAB
+        run: chmod +x gradlew && ./gradlew assembleDebug assembleRelease bundleRelease --stacktrace
 
-      - name: Upload APK
+      - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
-          name: segra-tv-debug-apk
+          name: sagra-tv-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Upload release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sagra-tv-release-apk
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: sagra-tv-release-aab
+          path: app/build/outputs/bundle/release/*.aab
