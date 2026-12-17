@@ -9,6 +9,7 @@ slint::include_modules!();
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -449,11 +450,11 @@ fn save_setting(state: &AppState, key: &str, value: &str) {
 // thread-local storage, not in the shared (Send + Sync) application state.
 thread_local! {
     static IMAGE_CACHE: RefCell<HashMap<String, slint::Image>> = RefCell::new(HashMap::new());
-    static FEED_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
-    static SEARCH_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
-    static CREATOR_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
-    static FAVORITES_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
-    static HISTORY_MODEL: RefCell<Option<Arc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static FEED_MODEL: RefCell<Option<Rc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static SEARCH_MODEL: RefCell<Option<Rc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static CREATOR_MODEL: RefCell<Option<Rc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static FAVORITES_MODEL: RefCell<Option<Rc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
+    static HISTORY_MODEL: RefCell<Option<Rc<slint::VecModel<VideoCard>>>> = const { RefCell::new(None) };
 }
 
 #[derive(Clone, Copy)]
@@ -493,7 +494,7 @@ fn clear_image_cache() {
     IMAGE_CACHE.with(|cache| cache.borrow_mut().clear());
 }
 
-fn store_list_model(kind: ListKind, model: &Arc<slint::VecModel<VideoCard>>) {
+fn store_list_model(kind: ListKind, model: &Rc<slint::VecModel<VideoCard>>) {
     let stored = Some(model.clone());
     match kind {
         ListKind::Feed => FEED_MODEL.with(|slot| *slot.borrow_mut() = stored),
@@ -505,7 +506,7 @@ fn store_list_model(kind: ListKind, model: &Arc<slint::VecModel<VideoCard>>) {
 }
 
 fn apply_card_image(
-    slot: &RefCell<Option<Arc<slint::VecModel<VideoCard>>>>,
+    slot: &RefCell<Option<Rc<slint::VecModel<VideoCard>>>>,
     index: usize,
     id: &str,
     image: slint::Image,
@@ -633,7 +634,7 @@ fn build_model(
     kind: ListKind,
     generation: &Arc<AtomicU64>,
     expected: u64,
-) -> Arc<slint::VecModel<VideoCard>> {
+) -> Rc<slint::VecModel<VideoCard>> {
     let catalog = state
         .catalog
         .lock()
@@ -676,7 +677,7 @@ fn build_model(
             has_avatar,
         ));
     }
-    let model = Arc::new(slint::VecModel::from(cards));
+    let model = Rc::new(slint::VecModel::from(cards));
     store_list_model(kind, &model);
     for (index, video) in videos.iter().enumerate() {
         if want_thumbnails {
