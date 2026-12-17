@@ -1,4 +1,6 @@
 // Native UI for the Segra TV Android app.
+
+import { ScrollView } from "std-widgets.slint";
 // Colors follow the Segra brand: dark navy surfaces with a gold accent.
 
 export global Palette {
@@ -432,7 +434,7 @@ export component AppWindow inherits Window {
                             height: 36px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: root.total-games-label != "" ? "\(root.total-games-label) games supported on Segra · Game data by IGDB.com" : "Games supported on Segra · Game data by IGDB.com";
+                            text: root.total-games-label != "" ? "\{root.total-games-label} games supported on Segra · Game data by IGDB.com" : "Games supported on Segra · Game data by IGDB.com";
                             color: Palette.muted;
                             font-size: 13px;
                             wrap: word-wrap;
@@ -449,6 +451,17 @@ export component AppWindow inherits Window {
                             border-width: 1px;
                             border-color: Palette.border;
 
+                            Text {
+                                x: 14px;
+                                y: 0;
+                                width: parent.width - 28px;
+                                height: parent.height;
+                                text: "Search games";
+                                color: Palette.muted;
+                                font-size: 15px;
+                                vertical-alignment: center;
+                                visible: root.query == "";
+                            }
                             TextInput {
                                 x: 14px;
                                 y: 0;
@@ -457,10 +470,8 @@ export component AppWindow inherits Window {
                                 vertical-alignment: center;
                                 color: Palette.text;
                                 font-size: 15px;
-                                placeholder-text: "Search games";
-                                single-line: true;
                                 text <=> root.query;
-                                edited(text) => { root.search-changed(text); }
+                                edited => { root.search-changed(self.text); }
                             }
                         }
 
@@ -479,7 +490,7 @@ export component AppWindow inherits Window {
                             Text {
                                 height: 40px;
                                 horizontal-stretch: 1;
-                                text: "Could not load games: \(root.games-error)";
+                                text: "Could not load games: \{root.games-error}";
                                 color: Palette.error;
                                 font-size: 13px;
                                 wrap: word-wrap;
@@ -495,7 +506,7 @@ export component AppWindow inherits Window {
                             height: 22px;
                             horizontal-stretch: 1;
                             vertical-stretch: 0;
-                            text: root.match-count > root.showing-count ? "Showing \(root.showing-count) of \(root.match-count) matches" : "\(root.match-count) matches";
+                            text: root.match-count > root.showing-count ? "Showing \{root.showing-count} of \{root.match-count} matches" : "\{root.match-count} matches";
                             color: Palette.muted;
                             font-size: 13px;
                         }
@@ -587,7 +598,7 @@ export component AppWindow inherits Window {
                                 y: 36px;
                                 width: parent.width - 32px;
                                 height: 36px;
-                                text: root.release-loading ? "Checking GitHub..." : (root.release-version == "" ? "Segra for Windows" : "Segra v\(root.release-version)");
+                                text: root.release-loading ? "Checking GitHub..." : (root.release-version == "" ? "Segra for Windows" : "Segra v\{root.release-version}");
                                 color: Palette.text;
                                 font-size: 24px;
                                 font-weight: 800;
@@ -598,7 +609,7 @@ export component AppWindow inherits Window {
                                 y: 78px;
                                 width: parent.width - 32px;
                                 height: 40px;
-                                text: root.release-error != "" ? "GitHub info is not available: \(root.release-error)" : (root.release-loading ? "" : "Released \(root.release-date) · Installer \(root.release-size)");
+                                text: root.release-error != "" ? "GitHub info is not available: \{root.release-error}" : (root.release-loading ? "" : "Released \{root.release-date} · Installer \{root.release-size}");
                                 color: root.release-error != "" ? Palette.error : Palette.muted;
                                 font-size: 13px;
                                 wrap: word-wrap;
